@@ -18,7 +18,7 @@ except ImportError:
 
 
 
-CURRENT_MODE = "soothing"  # soothing, lighting, sleep
+CURRENT_MODE = "soothing"  
 mode_lock = threading.Lock()
 
 
