@@ -1,3 +1,6 @@
+#!/usr/bin/env python3
+# fusion_system.py - 睡眠模式显示音频输出
+
 import os
 import time
 import threading
@@ -17,11 +20,13 @@ except ImportError:
     AUDIO_AVAILABLE = False
 
 
-
-CURRENT_MODE = "soothing"  
+# =========================================================
+# 1. 模式切换与全局状态
+# =========================================================
+CURRENT_MODE = "soothing"  # soothing, lighting, sleep
 mode_lock = threading.Lock()
 
-
+# 按钮区域坐标（画在画面顶部）
 BTN_Y = 20
 BTN_H = 40
 BTN_W = 120
@@ -35,7 +40,9 @@ BTN_LIGHTING = (get_btn_x(1), BTN_Y, BTN_W, BTN_H)
 BTN_SLEEP = (get_btn_x(2), BTN_Y, BTN_W, BTN_H)
 
 
-
+# =========================================================
+# 2. 原有配置
+# =========================================================
 USE_RGB = True
 
 FACE_CONF_THRESHOLD = 0.5
@@ -86,7 +93,9 @@ AUDIO_COLORS = {
 }
 
 
-
+# =========================================================
+# 3. 工具函数与融合逻辑
+# =========================================================
 def softmax(x):
     x = np.asarray(x, dtype=np.float32)
     e = np.exp(x - np.max(x))
@@ -245,7 +254,9 @@ class FusionEngine:
         return self.smoother.update(raw_label, raw_conf, reason)
 
 
-
+# =========================================================
+# 4. 视觉模型
+# =========================================================
 def load_emotion_classes():
     global EMOTION_CLASSES
     dataset_path = "dataset_4class"
@@ -350,7 +361,9 @@ def predict_emotion_probs(face_roi, emotion_model, device):
     return probs
 
 
-
+# =========================================================
+# 5. 音频
+# =========================================================
 class AudioDetector:
     def __init__(self):
         self.lock = threading.Lock()
@@ -448,7 +461,9 @@ class AudioDetector:
             self._set("unknown", 0.0, 0.0)
 
 
-
+# =========================================================
+# 6. 主函数
+# =========================================================
 def main():
     print("=" * 60)
     print("Visual + Audio Fusion System (睡眠显示音频结果)")
@@ -484,7 +499,7 @@ def main():
     locked_visual_label = None
     locked_visual_conf = 0.0
 
-    
+    # ===== 鼠标回调函数 =====
     def mouse_callback(event, x, y, flags, param):
         global CURRENT_MODE
         if event == cv2.EVENT_LBUTTONDOWN:
@@ -520,7 +535,7 @@ def main():
         with mode_lock:
             current_mode = CURRENT_MODE
 
-       
+        # ===== 画模式按钮 =====
         color = (0, 200, 0) if current_mode == "soothing" else (80, 80, 80)
         x, y, bw, bh = BTN_SOOTHING
         cv2.rectangle(frame, (x, y), (x+bw, y+bh), color, -1)
@@ -539,10 +554,10 @@ def main():
         cv2.rectangle(frame, (x, y), (x+bw, y+bh), (255,255,255), 1)
         cv2.putText(frame, "Sleep", (x+20, y+28), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255,255,255), 1)
 
-        
+        # ===== 获取音频结果（所有模式都需要） =====
         audio_label, audio_conf, volume = audio_detector.get()
 
-       
+        # ===== 模式逻辑 =====
         if current_mode == "lighting":
             cv2.putText(frame, "[Lighting Mode]", (10, 80),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
@@ -550,7 +565,7 @@ def main():
         elif current_mode == "sleep":
             frame = (frame * 0.4).astype(np.uint8)
             
-            
+            # 睡眠模式显示音频识别结果
             if audio_label == "baby_cry" and audio_conf >= 0.75:
                 cv2.putText(frame, "ALERT: BABY CRYING!", (10, 80),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 0, 255), 3)
@@ -558,13 +573,13 @@ def main():
                 cv2.putText(frame, "[Sleep Mode]", (10, 80),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.8, (200, 200, 255), 2)
             
-           
+            # 【新增】显示音频识别结果
             audio_color = AUDIO_COLORS.get(audio_label, (255, 255, 255))
             audio_text = f"Audio: {audio_label} {audio_conf * 100:.1f}% vol={volume:.4f}"
             cv2.putText(frame, audio_text, (10, 120), cv2.FONT_HERSHEY_SIMPLEX, 0.65, audio_color, 2)
 
         else:
-            
+            # ---- 安抚模式 ----
             face_detected = False
             visual_label = None
             visual_conf = 0.0
